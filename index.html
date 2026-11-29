@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111111"><link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg"><title>GINNEKO RIDER</title>
+<style>
+:root{--bg:#090a0c;--panel:#171a1e;--line:#41464d;--silver:#d5d9de;--yellow:#ffd21a;--muted:#9ba3ad}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f6f7;font:15px system-ui,sans-serif}
+header{padding:22px 16px 16px;background:linear-gradient(135deg,#111,#24282e);border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:25px;letter-spacing:1px}.rainbow{background:linear-gradient(90deg,#ff5252,#ffb52e,#fff04a,#55d879,#45c7ff,#bd75ff);background-clip:text;color:transparent}
+header p{margin:5px 0 0;color:var(--muted);font-size:11px;letter-spacing:2px}
+main{max-width:760px;margin:auto;padding:14px;display:grid;gap:12px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+h2{font-size:16px;margin:0 0 12px;color:var(--silver)}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.stat{background:#0e1013;border:1px solid #30363d;border-radius:10px;padding:10px}.stat small{color:var(--muted)}.stat strong{display:block;font-size:20px;margin-top:4px}
+label{display:block;color:var(--muted);font-size:12px;margin:9px 0 4px}input,select,textarea{width:100%;padding:11px;border-radius:8px;border:1px solid #454b53;background:#0b0d10;color:white;font:inherit}
+button{border:0;border-radius:9px;padding:11px 14px;background:var(--yellow);color:#111;font-weight:700;margin:8px 5px 0 0}
+button.secondary{background:#343a42;color:#fff}button.danger{background:#733b3b;color:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wide{grid-column:1/-1}
+.item{padding:10px;border:1px solid #343a42;border-radius:9px;margin-top:8px;display:flex;justify-content:space-between;gap:8px}
+.muted{color:var(--muted);font-size:12px}.tabs{display:flex;flex-wrap:wrap;gap:6px}.tabs button{margin:0;background:#333943;color:white}.tabs button.active{background:var(--yellow);color:#111}
+.hidden{display:none}.note{font-size:12px;color:var(--muted);line-height:1.6}
+@media(min-width:600px){.stats{grid-template-columns:repeat(4,1fr)}}
+</style></head>
+<body>
+<header><h1 class="rainbow">GINNEKO RIDER</h1><p>DELIVERY RIDER'S GARAGE</p></header>
+<main>
+<section class="panel"><h2>全車両サマリー</h2><div class="stats">
+<div class="stat"><small>売上合計</small><strong id="totalSales">¥0</strong></div>
+<div class="stat"><small>経費合計</small><strong id="totalExpense">¥0</strong></div>
+<div class="stat"><small>差引収支</small><strong id="totalProfit">¥0</strong></div>
+<div class="stat"><small>走行距離</small><strong id="totalKm">0 km</strong></div>
+</div></section>
+<section class="panel"><h2>メニュー</h2><div class="tabs">
+<button class="active" data-tab="dashboard">概要</button><button data-tab="vehicle">車両</button><button data-tab="record">売上・稼働</button><button data-tab="expense">経費</button><button data-tab="maintenance">整備</button><button data-tab="backup">バックアップ</button>
+</div></section>
+<section id="dashboard" class="panel"><h2>車両別収支</h2><div id="vehicleSummary" class="muted">車両を登録してください。</div></section>
+<section id="vehicle" class="panel hidden"><h2>車両登録</h2><div class="grid">
+<div><label>車両名・型式</label><input id="vName" placeholder="例：Zoomer X"></div><div><label>排気量（cc）</label><input id="vCc" type="number" placeholder="110"></div>
+<div class="wide"><label>メモ（任意）</label><input id="vMemo" placeholder="車両の識別メモ"></div></div><button onclick="addVehicle()">車両を登録</button><div id="vehicleList"></div></section>
+<section id="record" class="panel hidden"><h2>売上・稼働記録</h2><label>対象車両</label><select id="rVehicle"></select>
+<div class="grid"><div><label>日付</label><input id="rDate" type="date"></div><div><label>売上（円）</label><input id="rSales" type="number" min="0"></div>
+<div><label>稼働時間（時間）</label><input id="rHours" type="number" min="0" step=".1"></div><div><label>走行距離（km）</label><input id="rKm" type="number" min="0" step=".1"></div></div><button onclick="addRecord()">記録を保存</button><div id="recordList"></div></section>
+<section id="expense" class="panel hidden"><h2>経費記録</h2><label>対象車両</label><select id="eVehicle"></select>
+<div class="grid"><div><label>日付</label><input id="eDate" type="date"></div><div><label>金額（円）</label><input id="eAmount" type="number" min="0"></div>
+<div><label>分類</label><select id="eCategory"><option>ガソリン</option><option>消耗品</option><option>修理</option><option>保険・税金</option><option>その他</option></select></div><div><label>内容</label><input id="eMemo" placeholder="例：給油"></div></div><button onclick="addExpense()">経費を保存</button><div id="expenseList"></div></section>
+<section id="maintenance" class="panel hidden"><h2>整備履歴</h2><label>対象車両</label><select id="mVehicle"></select>
+<div class="grid"><div><label>日付</label><input id="mDate" type="date"></div><div><label>走行距離（km）</label><input id="mOdo" type="number" min="0"></div>
+<div class="wide"><label>整備内容・交換部品</label><input id="mDetail" placeholder="例：エンジンオイル交換"></div></div><button onclick="addMaintenance()">整備履歴を保存</button><div id="maintenanceList"></div></section>
+<section id="backup" class="panel hidden"><h2>データのバックアップ</h2><p class="note">通常の記録はこのスマホのブラウザ内に保存されます。バックアップをダウンロードし、Google Driveなどに保管してください。復元すると現在の記録はバックアップ内容に置き換わります。</p>
+<button onclick="exportData()">バックアップを書き出す</button><label>バックアップファイルを選択</label><input id="restoreFile" type="file" accept="application/json"><button class="secondary" onclick="importData()">バックアップから復元</button>
+<p class="note">※この試作版はDriveへの自動同期には未対応です。ファイルをDriveへアップロード／ダウンロードして手動で保管します。</p></section>
+<p class="note">試作版 0.1 / データは端末・ブラウザに保存。ブラウザのデータ消去や端末故障に備えて、定期的にバックアップしてください。</p>
+</main>
+<script src="app.js"></script><script>
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script></body></html>
