@@ -1,12 +1,13 @@
 const KEY='ginneko-rider-v01';
 let db=JSON.parse(localStorage.getItem(KEY)||'{"vehicles":[],"records":[],"expenses":[],"maintenance":[]}');
 
+const $=id=>document.getElementById(id);
 const yen=n=>'¥'+Math.round(n||0).toLocaleString('ja-JP');
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date());
 
-['rDate','eDate','mDate'].forEach(id=>document.getElementById(id).value=today());
+['rDate','eDate','mDate'].forEach(id=>$(id).value=today());
 
-const panel=document.getElementById('totalSales').closest('.panel');
+const panel=$('totalSales').closest('.panel');
 const filter=document.createElement('div');
 filter.innerHTML=`
 <div class="grid">
@@ -22,13 +23,13 @@ filter.innerHTML=`
 <input type="date" id="baseDate"></div>
 </div>`;
 panel.insertBefore(filter,panel.querySelector('.stats'));
-document.getElementById('baseDate').value=today();
-document.getElementById('period').onchange=render;
-document.getElementById('baseDate').onchange=render;
+$('baseDate').value=today();
+$('period').onchange=render;
+$('baseDate').onchange=render;
 
 function inPeriod(date){
-const p=document.getElementById('period').value;
-const b=document.getElementById('baseDate').value||today();
+const p=$('period').value;
+const b=$('baseDate').value||today();
 if(p==='all')return true;
 if(p==='day')return date===b;
 if(p==='month')return date.slice(0,7)===b.slice(0,7);
@@ -38,123 +39,234 @@ const d=new Date(b+'T00:00:00Z');
 d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);
 const start=d.toISOString().slice(0,10);
 d.setUTCDate(d.getUTCDate()+6);
-const end=d.toISOString().slice(0,10);
-return date>=start&&date<=end;
+return date>=start&&date<=d.toISOString().slice(0,10);
 }
 return true;
 }
+
+const forms={
+vehicles:{tab:'vehicle',list:'vehicleList',fields:{name:'vName',cc:'vCc',memo:'vMemo'},numbers:['cc']},
+records:{tab:'record',list:'recordList',fields:{vehicle:'rVehicle',date:'rDate',sales:'rSales',hours:'rHours',km:'rKm'},numbers:['sales','hours','km']},
+expenses:{tab:'expense',list:'expenseList',fields:{vehicle:'eVehicle',date:'eDate',amount:'eAmount',category:'eCategory',memo:'eMemo'},numbers:['amount']},
+maintenance:{tab:'maintenance',list:'maintenanceList',fields:{vehicle:'mVehicle',date:'mDate',odo:'mOdo',detail:'mDetail'},numbers:['odo']}
+};
+
+const editing={};
 
 function save(){
 localStorage.setItem(KEY,JSON.stringify(db));
 render();
 }
 
-function addVehicle(){
-let name=vName.value.trim();
-if(!name)return alert('車両名を入力してください');
-db.vehicles.push({id:crypto.randomUUID(),name,cc:+vCc.value||0,memo:vMemo.value});
-vName.value=vCc.value=vMemo.value='';
-save();
+function esc(s){
+return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-function addRecord(){
-if(!rVehicle.value)return alert('先に車両を登録してください');
-if(!rDate.value)return alert('日付を入力してください');
-db.records.push({id:crypto.randomUUID(),vehicle:rVehicle.value,date:rDate.value,sales:+rSales.value||0,hours:+rHours.value||0,km:+rKm.value||0});
-rSales.value=rHours.value=rKm.value='';
-save();
+function vehicleName(id){
+return db.vehicles.find(v=>v.id===id)?.name||'車両不明';
 }
 
-function addExpense(){
-if(!eVehicle.value)return alert('先に車両を登録してください');
-if(!eDate.value)return alert('日付を入力してください');
-db.expenses.push({id:crypto.randomUUID(),vehicle:eVehicle.value,date:eDate.value,amount:+eAmount.value||0,category:eCategory.value,memo:eMemo.value});
-eAmount.value=eMemo.value='';
-save();
-}
-
-function addMaintenance(){
-if(!mVehicle.value)return alert('先に車両を登録してください');
-if(!mDate.value)return alert('日付を入力してください');
-db.maintenance.push({id:crypto.randomUUID(),vehicle:mVehicle.value,date:mDate.value,odo:+mOdo.value||0,detail:mDetail.value});
-mOdo.value=mDetail.value='';
-save();
-}
-
-function removeItem(type,id){
-if(confirm('この記録を削除しますか？')){
-db[type]=db[type].filter(x=>x.id!==id);
-save();
-}
+function openTab(tab){
+document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+['dashboard','vehicle','record','expense','maintenance','backup'].forEach(id=>$(id).classList.toggle('hidden',id!==tab));
 }
 
 function totals(id){
-let r=db.records.filter(x=>(!id||x.vehicle===id)&&inPeriod(x.date));
-let e=db.expenses.filter(x=>(!id||x.vehicle===id)&&inPeriod(x.date));
+const r=db.records.filter(x=>(!id||x.vehicle===id)&&inPeriod(x.date));
+const e=db.expenses.filter(x=>(!id||x.vehicle===id)&&inPeriod(x.date));
 return {
-sales:r.reduce((a,x)=>a+x.sales,0),
-hours:r.reduce((a,x)=>a+x.hours,0),
-km:r.reduce((a,x)=>a+x.km,0),
-expense:e.reduce((a,x)=>a+x.amount,0)
+sales:r.reduce((a,x)=>a+Number(x.sales||0),0),
+hours:r.reduce((a,x)=>a+Number(x.hours||0),0),
+km:r.reduce((a,x)=>a+Number(x.km||0),0),
+expense:e.reduce((a,x)=>a+Number(x.amount||0),0)
 };
 }
 
-function render(){
-let t=totals();
-totalSales.textContent=yen(t.sales);
-totalExpense.textContent=yen(t.expense);
-totalProfit.textContent=yen(t.sales-t.expense);
-totalKm.textContent=t.km.toLocaleString('ja-JP')+' km';
-
-vehicleSummary.innerHTML=db.vehicles.length?db.vehicles.map(v=>{
-let x=totals(v.id);
-return `<div class="item"><div><b>${esc(v.name)}</b><div class="muted">${x.km} km / 時給 ${yen(x.hours?x.sales/x.hours:0)}</div></div><div><b>${yen(x.sales-x.expense)}</b><div class="muted">売上 ${yen(x.sales)}・経費 ${yen(x.expense)}</div></div></div>`;
-}).join(''):'車両を登録してください。';
-
-let opts=db.vehicles.map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join('');
-
-['rVehicle','eVehicle','mVehicle'].forEach(id=>{
-const el=document.getElementById(id);
-const old=el.value;
-el.innerHTML=opts||'<option value="">車両なし</option>';
-if(db.vehicles.some(v=>v.id===old))el.value=old;
-});
-
-vehicleList.innerHTML=db.vehicles.map(v=>`<div class="item"><span><b>${esc(v.name)}</b><div class="muted">${v.cc||'—'} cc ${esc(v.memo||'')}</div></span><button class="danger" onclick="removeVehicle('${v.id}')">削除</button></div>`).join('');
-
-recordList.innerHTML=db.records.slice().reverse().map(x=>`<div class="item"><span>${x.date}・${yen(x.sales)}<div class="muted">${x.hours}時間 / ${x.km}km</div></span><button class="danger" onclick="removeItem('records','${x.id}')">削除</button></div>`).join('');
-
-expenseList.innerHTML=db.expenses.slice().reverse().map(x=>`<div class="item"><span>${x.date}・${esc(x.category)} ${yen(x.amount)}<div class="muted">${esc(x.memo||'')}</div></span><button class="danger" onclick="removeItem('expenses','${x.id}')">削除</button></div>`).join('');
-
-maintenanceList.innerHTML=db.maintenance.slice().reverse().map(x=>`<div class="item"><span>${x.date}・${esc(x.detail)}<div class="muted">${x.odo} km</div></span><button class="danger" onclick="removeItem('maintenance','${x.id}')">削除</button></div>`).join('');
+function saveButton(type){
+return $(forms[type].tab).querySelector('button');
 }
 
-function removeVehicle(id){
-if(!confirm('この車両と関連する売上・経費・整備記録を削除しますか？'))return;
-db.vehicles=db.vehicles.filter(v=>v.id!==id);
-['records','expenses','maintenance'].forEach(k=>db[k]=db[k].filter(x=>x.vehicle!==id));
+const labels={
+vehicles:'車両を登録',
+records:'記録を保存',
+expenses:'経費を保存',
+maintenance:'整備履歴を保存'
+};
+
+function resetForm(type){
+const f=forms[type];
+delete editing[type];
+Object.entries(f.fields).forEach(([key,id])=>{
+if(key==='vehicle'||key==='category')return;
+$(id).value=key==='date'?today():'';
+});
+saveButton(type).textContent=labels[type];
+$('cancel-'+type).hidden=true;
+}
+
+function saveForm(type){
+const f=forms[type];
+const data={};
+
+for(const [key,id] of Object.entries(f.fields)){
+const value=$(id).value.trim();
+if(f.numbers.includes(key)){
+const n=Number(value);
+if(!Number.isFinite(n)||n<0){
+alert('数値を正しく入力してください');
+return;
+}
+data[key]=n;
+}else{
+data[key]=value;
+}
+}
+
+if(type==='vehicles'&&!data.name){
+return alert('車両名を入力してください');
+}
+
+if(type!=='vehicles'){
+if(!db.vehicles.some(v=>v.id===data.vehicle)){
+return alert('車両を選択してください');
+}
+if(!data.date)return alert('日付を入力してください');
+}
+
+if(type==='maintenance'&&!data.detail){
+return alert('整備内容を入力してください');
+}
+
+if(editing[type]){
+const i=db[type].findIndex(x=>x.id===editing[type]);
+if(i<0)return alert('対象の記録が見つかりません');
+db[type][i]={...db[type][i],...data};
+}else{
+db[type].push({id:crypto.randomUUID(),...data});
+}
+
+resetForm(type);
 save();
 }
 
-function exportData(){
-let blob=new Blob([JSON.stringify({version:1,exportedAt:new Date().toISOString(),data:db},null,2)],{type:'application/json'});
-let a=document.createElement('a');
+function addVehicle(){saveForm('vehicles')}
+function addRecord(){saveForm('records')}
+function addExpense(){saveForm('expenses')}
+function addMaintenance(){saveForm('maintenance')}
+
+function editItem(type,id){
+const x=db[type].find(v=>v.id===id);
+if(!x)return;
+const f=forms[type];
+editing[type]=id;
+Object.entries(f.fields).forEach(([key,field])=>{
+$(field).value=x[key]??'';
+});
+saveButton(type).textContent='変更を保存';
+$('cancel-'+type).hidden=false;
+openTab(f.tab);
+$(f.tab).scrollIntoView({block:'start'});
+}
+
+function removeItem(type,id){
+if(!confirm('この記録を削除しますか？'))return;
+db[type]=db[type].filter(x=>x.id!==id);
+if(editing[type]===id)resetForm(type);
+save();
+}
+
+function removeVehicle(id){
+if(!confirm('この車両と関連する記録を削除しますか？'))return;
+db.vehicles=db.vehicles.filter(v=>v.id!==id);
+['records','expenses','maintenance'].forEach(k=>{
+db[k]=db[k].filter(x=>x.vehicle!==id);
+});
+Object.keys(forms).forEach(resetForm);
+save();
+}
+
+function item(type,x,content){
+const row=document.createElement('div');
+row.className='item';
+const info=document.createElement('span');
+info.innerHTML=content;
+const actions=document.createElement('div');
+const edit=document.createElement('button');
+edit.textContent='編集';
+edit.onclick=()=>editItem(type,x.id);
+const del=document.createElement('button');
+del.textContent='削除';
+del.className='danger';
+del.onclick=()=>type==='vehicles'?removeVehicle(x.id):removeItem(type,x.id);
+actions.append(edit,del);
+row.append(info,actions);
+$(forms[type].list).append(row);
+}
+
+function render(){
+const t=totals();
+$('totalSales').textContent=yen(t.sales);
+$('totalExpense').textContent=yen(t.expense);
+$('totalProfit').textContent=yen(t.sales-t.expense);
+$('totalKm').textContent=t.km.toLocaleString('ja-JP')+' km';
+
+$('vehicleSummary').innerHTML=db.vehicles.length?db.vehicles.map(v=>{
+const x=totals(v.id);
+return `<div class="item"><div><b>${esc(v.name)}</b><div class="muted">${x.km} km / 時給 ${yen(x.hours?x.sales/x.hours:0)}</div></div><div><b>${yen(x.sales-x.expense)}</b><div class="muted">売上 ${yen(x.sales)}・経費 ${yen(x.expense)}</div></div></div>`;
+}).join(''):'車両を登録してください。';
+
+['rVehicle','eVehicle','mVehicle'].forEach(id=>{
+const el=$(id);
+const old=el.value;
+el.replaceChildren();
+db.vehicles.forEach(v=>el.add(new Option(v.name,v.id)));
+if(!db.vehicles.length)el.add(new Option('車両なし',''));
+if(db.vehicles.some(v=>v.id===old))el.value=old;
+});
+
+Object.values(forms).forEach(f=>$(f.list).replaceChildren());
+
+db.vehicles.forEach(v=>item('vehicles',v,
+`<b>${esc(v.name)}</b><div class="muted">${esc(v.cc||'—')} cc ${esc(v.memo)}</div>`));
+
+db.records.slice().reverse().forEach(x=>item('records',x,
+`${esc(x.date)}・${yen(x.sales)}<div class="muted">${esc(vehicleName(x.vehicle))}</div><div class="muted">${esc(x.hours)}時間 / ${esc(x.km)}km</div>`));
+
+db.expenses.slice().reverse().forEach(x=>item('expenses',x,
+`${esc(x.date)}・${esc(x.category)} ${yen(x.amount)}<div class="muted">${esc(vehicleName(x.vehicle))}</div><div class="muted">${esc(x.memo)}</div>`));
+
+db.maintenance.slice().reverse().forEach(x=>item('maintenance',x,
+`${esc(x.date)}・${esc(x.detail)}<div class="muted">${esc(vehicleName(x.vehicle))} / ${esc(x.odo)} km</div>`));
+}
+
+function downloadFile(content,name,type){
+const blob=new Blob([content],{type});
+const a=document.createElement('a');
 a.href=URL.createObjectURL(blob);
-a.download='ginneko-rider-backup-'+today()+'.json';
+a.download=name;
 a.click();
-URL.revokeObjectURL(a.href);
+setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+
+function exportData(){
+downloadFile(
+JSON.stringify({version:1,exportedAt:new Date().toISOString(),data:db},null,2),
+'ginneko-rider-backup-'+today()+'.json',
+'application/json'
+);
 }
 
 function importData(){
-let f=restoreFile.files[0];
+const f=$('restoreFile').files[0];
 if(!f)return alert('ファイルを選択してください');
-let r=new FileReader();
+const r=new FileReader();
 r.onload=()=>{
 try{
-let x=JSON.parse(r.result);
+const x=JSON.parse(r.result);
 if(!x.data||!['vehicles','records','expenses','maintenance'].every(k=>Array.isArray(x.data[k])))throw Error();
 if(!confirm('現在の記録をバックアップ内容で置き換えますか？'))return;
 db=x.data;
+Object.keys(forms).forEach(resetForm);
 save();
 alert('復元しました');
 }catch(e){
@@ -164,13 +276,54 @@ alert('バックアップファイルを読み込めませんでした');
 r.readAsText(f);
 }
 
-function esc(s){
-return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function csvCell(value){
+let s=String(value??'');
+if(typeof value==='string'&&/^[\s]*[=+\-@]/.test(s))s="'"+s;
+return '"'+s.replace(/"/g,'""')+'"';
 }
 
-document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
-document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));
-['dashboard','vehicle','record','expense','maintenance','backup'].forEach(id=>document.getElementById(id).classList.toggle('hidden',id!==b.dataset.tab));
-}));
+function exportCSV(){
+const rows=[['種類','日付','車両','売上','経費','稼働時間','走行距離','総走行距離','分類','内容']];
+
+db.records.filter(x=>inPeriod(x.date)).forEach(x=>{
+rows.push(['売上',x.date,vehicleName(x.vehicle),x.sales,'',x.hours,x.km,'','','']);
+});
+
+db.expenses.filter(x=>inPeriod(x.date)).forEach(x=>{
+rows.push(['経費',x.date,vehicleName(x.vehicle),'',x.amount,'','','',x.category,x.memo]);
+});
+
+db.maintenance.filter(x=>inPeriod(x.date)).forEach(x=>{
+rows.push(['整備',x.date,vehicleName(x.vehicle),'','','','',x.odo,'',x.detail]);
+});
+
+const csv='\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n');
+downloadFile(csv,'ginneko-rider-'+$('period').value+'-'+today()+'.csv','text/csv;charset=utf-8');
+}
+
+Object.keys(forms).forEach(type=>{
+const cancel=document.createElement('button');
+cancel.id='cancel-'+type;
+cancel.className='secondary';
+cancel.textContent='編集をキャンセル';
+cancel.hidden=true;
+cancel.onclick=()=>resetForm(type);
+saveButton(type).after(cancel);
+});
+
+const csvButton=document.createElement('button');
+csvButton.className='secondary';
+csvButton.textContent='CSVファイルを書き出す';
+csvButton.onclick=exportCSV;
+$('backup').append(csvButton);
+
+const csvNote=document.createElement('p');
+csvNote.className='note';
+csvNote.textContent='CSVは選択中の集計期間の売上・経費・整備記録を出力します。';
+$('backup').append(csvNote);
+
+document.querySelectorAll('[data-tab]').forEach(b=>{
+b.addEventListener('click',()=>openTab(b.dataset.tab));
+});
 
 render();
