@@ -629,4 +629,132 @@ main > * {
 document.head.appendChild(widthFixStyle);
 // ===== 横幅修正ここまで =====
 
+// ===== 経費内訳グラフ =====
+function renderExpenseChart(){
+  const select = $('graphVehicle');
+  if(!select) return;
 
+  let panel = $('expenseChartPanel');
+
+  if(!panel){
+    panel = document.createElement('div');
+    panel.id = 'expenseChartPanel';
+    panel.className = 'panel';
+    panel.style.marginTop = '12px';
+    select.closest('.panel').after(panel);
+  }
+
+  const categories = [
+    'ガソリン',
+    '消耗品',
+    '修理',
+    '保険・税金',
+    'その他'
+  ];
+
+  const colors = [
+    '#36c77c',
+    '#ffd21a',
+    '#ef6464',
+    '#579cf5',
+    '#a78bfa'
+  ];
+
+  const data = db.expenses.filter(x =>
+    (!select.value ||
+    x.vehicle === select.value) &&
+    inPeriod(x.date)
+  );
+
+  const values = categories.map(c =>
+    data.filter(x =>
+      (categories.includes(x.category)
+      ? x.category : 'その他') === c
+    ).reduce((a,x)=>
+      a+Number(x.amount||0),0)
+  );
+
+  const total = values.reduce((a,b)=>a+b,0);
+
+  let start = 0;
+  const parts = [];
+
+  values.forEach((v,i)=>{
+    if(v<=0 || total<=0) return;
+    const end = start+v/total*100;
+    parts.push(
+      `${colors[i]} ${start}% ${end}%`
+    );
+    start = end;
+  });
+
+  const bg = parts.length
+    ? `conic-gradient(${parts.join(',')})`
+    : '#30343b';
+
+  panel.innerHTML = `
+    <h2>経費内訳</h2>
+    <div style="
+      width:180px;
+      height:180px;
+      margin:20px auto;
+      border-radius:50%;
+      background:${bg};
+      display:grid;
+      place-items:center;
+    ">
+      <div style="
+        width:120px;
+        height:120px;
+        border-radius:50%;
+        background:#171a1e;
+        display:grid;
+        place-content:center;
+        text-align:center;
+      ">
+        <small>経費合計</small>
+        <strong style="font-size:20px">
+          ${yen(total)}
+        </strong>
+      </div>
+    </div>
+    ${categories.map((c,i)=>`
+      <div style="
+        display:flex;
+        align-items:center;
+        gap:8px;
+        padding:8px 0;
+      ">
+        <span style="
+          background:${colors[i]};
+          width:12px;
+          height:12px;
+          border-radius:50%;
+        "></span>
+        <span>${c}</span>
+        <strong style="margin-left:auto">
+          ${yen(values[i])}
+        </strong>
+      </div>
+    `).join('')}
+  `;
+}
+
+const renderBeforeExpenseChart = render;
+
+render = function(){
+  renderBeforeExpenseChart();
+  renderExpenseChart();
+};
+
+$('period').onchange = render;
+$('baseDate').onchange = render;
+
+if($('graphVehicle')){
+  $('graphVehicle').addEventListener(
+    'change',renderExpenseChart
+  );
+}
+
+renderExpenseChart();
+// ===== 経費内訳グラフここまで =====
