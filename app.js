@@ -410,3 +410,166 @@ $('baseDate').onchange=render;
 
 renderIncomeGraph();
 // ===== 収支グラフここまで =====
+
+// ===== 収支推移グラフ =====
+const trendPanel=document.createElement('div');
+trendPanel.className='panel';
+
+trendPanel.innerHTML=`
+<h2>収支推移グラフ</h2>
+<label>表示単位</label>
+<select id="trendMode">
+<option value="month">月別（12か月）</option>
+<option value="day">日別（30日間）</option>
+</select>
+<div style="display:flex;gap:12px;
+flex-wrap:wrap;margin:16px 0">
+<span style="color:#39ce85">● 売上</span>
+<span style="color:#f06464">● 経費</span>
+<span style="color:#ffd323">● 利益</span>
+</div>
+<div id="trendChart"
+style="overflow-x:auto"></div>
+<p class="note">
+基準日・対象車両に連動します。
+</p>
+`;
+
+graphPanel.after(trendPanel);
+
+function renderTrend(){
+  const mode=$('trendMode').value;
+  const vehicle=$('graphVehicle').value;
+  const base=$('baseDate').value||today();
+  const count=mode==='day'?30:12;
+  const rows=[];
+
+  for(let i=count-1;i>=0;i--){
+    const d=new Date(base+'T00:00:00Z');
+
+    if(mode==='day'){
+      d.setUTCDate(d.getUTCDate()-i);
+    }else{
+      d.setUTCDate(1);
+      d.setUTCMonth(d.getUTCMonth()-i);
+    }
+
+    const key=d.toISOString().slice(
+      0,mode==='day'?10:7
+    );
+
+    const sales=db.records.filter(x=>
+      (!vehicle||x.vehicle===vehicle)&&
+      x.date<=base&&x.date.startsWith(key)
+    ).reduce((a,x)=>a+Number(x.sales||0),0);
+
+    const expense=db.expenses.filter(x=>
+      (!vehicle||x.vehicle===vehicle)&&
+      x.date<=base&&x.date.startsWith(key)
+    ).reduce((a,x)=>a+Number(x.amount||0),0);
+
+    rows.push({
+      key,sales,expense,
+      profit:sales-expense
+    });
+  }
+
+  const width=mode==='day'?900:600;
+  const height=280;
+  const left=85;
+  const right=25;
+  const top=20;
+  const bottom=45;
+
+  const max=Math.max(1,...rows.flatMap(
+    r=>[r.sales,r.expense,r.profit]
+  ));
+
+  const min=Math.min(0,...rows.map(
+    r=>r.profit
+  ));
+
+  const X=i=>left+i*(width-left-right)/(count-1);
+  const Y=v=>top+(max-v)/(max-min)*
+    (height-top-bottom);
+
+  let svg=`<svg xmlns="http://www.w3.org/2000/svg"
+  width="${width}" height="${height}"
+  viewBox="0 0 ${width} ${height}">`;
+
+  for(let i=0;i<=4;i++){
+    const value=min+(max-min)*i/4;
+    const y=Y(value);
+
+    svg+=`<line x1="${left}" y1="${y}"
+    x2="${width-right}" y2="${y}"
+    stroke="#41464e"/>
+    <text x="${left-7}" y="${y+4}"
+    fill="#aaa" font-size="11"
+    text-anchor="end">${yen(value)}</text>`;
+  }
+
+  svg+=`<line x1="${left}" y1="${Y(0)}"
+  x2="${width-right}" y2="${Y(0)}"
+  stroke="#888"/>`;
+
+  rows.forEach((r,i)=>{
+    if(mode==='day'&&i%3!==0&&i!==count-1)return;
+
+    svg+=`<text x="${X(i)}"
+    y="${height-15}"
+    fill="#aaa" font-size="10"
+    text-anchor="middle">
+    ${r.key.slice(5)}
+    </text>`;
+  });
+
+  const series=[
+    ['sales','#39ce85','売上'],
+    ['expense','#f06464','経費'],
+    ['profit','#ffd323','利益']
+  ];
+
+  series.forEach(([key,color,label])=>{
+    const points=rows.map(
+      (r,i)=>X(i)+','+Y(r[key])
+    ).join(' ');
+
+    svg+=`<polyline points="${points}"
+    fill="none" stroke="${color}"
+    stroke-width="3"
+    stroke-linejoin="round"/>`;
+
+    rows.forEach((r,i)=>{
+      svg+=`<circle cx="${X(i)}"
+      cy="${Y(r[key])}" r="4"
+      fill="${color}">
+      <title>${r.key} ${label}
+      ${yen(r[key])}</title>
+      </circle>`;
+    });
+  });
+
+  svg+='</svg>';
+  $('trendChart').innerHTML=svg;
+}
+
+$('trendMode').onchange=renderTrend;
+
+$('graphVehicle').addEventListener(
+  'change',renderTrend
+);
+
+const renderBeforeTrend=render;
+
+render=function(){
+  renderBeforeTrend();
+  renderTrend();
+};
+
+$('period').onchange=render;
+$('baseDate').onchange=render;
+
+renderTrend();
+// ===== 収支推移グラフここまで =====
+
