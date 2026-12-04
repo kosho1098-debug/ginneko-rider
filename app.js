@@ -573,3 +573,33 @@ $('baseDate').onchange=render;
 renderTrend();
 // ===== 収支推移グラフここまで =====
 
+// ===== スマホ表示の修正 =====
+const mobileGraphStyle=document.createElement('style');
+
+mobileGraphStyle.textContent=`
+#dashboard,
+#dashboard .panel {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+#trendChart {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  contain: inline-size;
+  box-sizing: border-box;
+}
+
+#trendChart svg {
+  display: block;
+  max-width: none;
+}
+`;
+
+document.head.appendChild(mobileGraphStyle);
+// ===== スマホ表示の修正ここまで =====
+
+
