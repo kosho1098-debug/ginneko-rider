@@ -327,3 +327,86 @@ b.addEventListener('click',()=>openTab(b.dataset.tab));
 });
 
 render();
+
+// ===== GINNEKO RIDER 収支グラフ =====
+const graphPanel = document.createElement('div');
+graphPanel.className = 'panel';
+
+graphPanel.innerHTML = `
+<h2>収支グラフ</h2>
+<label>対象車両</label>
+<select id="graphVehicle"></select>
+<div id="incomeGraph"></div>
+`;
+
+$('dashboard').append(graphPanel);
+
+function renderIncomeGraph(){
+  const select = $('graphVehicle');
+  const old = select.value;
+
+  select.replaceChildren();
+  select.add(new Option('全車両',''));
+
+  db.vehicles.forEach(v=>{
+    select.add(new Option(v.name,v.id));
+  });
+
+  if(db.vehicles.some(v=>v.id===old)){
+    select.value=old;
+  }
+
+  const t=totals(select.value);
+  const profit=t.sales-t.expense;
+
+  const max=Math.max(
+    t.sales,t.expense,Math.abs(profit),1
+  );
+
+  const rows=[
+    ['売上',t.sales,'#39ce85'],
+    ['経費',t.expense,'#f06464'],
+    ['利益',profit,
+      profit>=0?'#ffd323':'#f06464']
+  ];
+
+  $('incomeGraph').innerHTML=rows.map(
+    ([label,value,color])=>`
+    <div style="margin:18px 0">
+      <div style="
+        display:flex;
+        justify-content:space-between;
+        margin-bottom:8px">
+        <b>${label}</b>
+        <b>${yen(value)}</b>
+      </div>
+      <div style="
+        background:#30363d;
+        height:24px;
+        border-radius:6px;
+        overflow:hidden">
+        <div style="
+          width:${Math.abs(value)/max*100}%;
+          height:100%;
+          background:${color};
+          border-radius:6px">
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+$('graphVehicle').onchange=renderIncomeGraph;
+
+const originalRender=render;
+
+render=function(){
+  originalRender();
+  renderIncomeGraph();
+};
+
+$('period').onchange=render;
+$('baseDate').onchange=render;
+
+renderIncomeGraph();
+// ===== 収支グラフここまで =====
