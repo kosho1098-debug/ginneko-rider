@@ -1,4 +1,4 @@
-const CACHE='ginneko-rider-v02-step6';
+const CACHE='ginneko-rider-v02-step7';
 const ASSETS=['./','./index.html','./app.js','./manifest.json','./icon.svg'];
 
 self.addEventListener('install',e=>{
