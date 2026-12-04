@@ -601,5 +601,32 @@ mobileGraphStyle.textContent=`
 
 document.head.appendChild(mobileGraphStyle);
 // ===== スマホ表示の修正ここまで =====
+// ===== 横幅修正 =====
+const widthFixStyle=document.createElement('style');
+
+widthFixStyle.textContent=`
+main {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+main > * {
+  min-width: 0;
+}
+
+.panel {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.panel:has(svg) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+`;
+
+document.head.appendChild(widthFixStyle);
+// ===== 横幅修正ここまで =====
 
 
