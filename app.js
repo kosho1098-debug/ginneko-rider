@@ -747,6 +747,8 @@ const renderBeforeExpenseChart = render;
 render = function(){
   renderBeforeExpenseChart();
   renderExpenseChart();
+renderEfficiency();
+
 };
 
 $('period').onchange = render;
