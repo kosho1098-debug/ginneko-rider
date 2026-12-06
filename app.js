@@ -758,3 +758,25 @@ if($('graphVehicle')){
 
 renderExpenseChart();
 // ===== 経費内訳グラフここまで =====
+
+// ===== 稼働効率分析 START =====
+
+function calculateEfficiency(id){
+  const t = totals(id);
+  const sales = Number(t.sales) || 0;
+  const expense = Number(t.expense) || 0;
+  const hours = Number(t.hours) || 0;
+  const km = Number(t.km) || 0;
+  const profit = sales - expense;
+
+  return {
+    salesPerHour: hours > 0 ? sales / hours : 0,
+    profitPerHour: hours > 0 ? profit / hours : 0,
+    salesPerKm: km > 0 ? sales / km : 0,
+    profitPerKm: km > 0 ? profit / km : 0,
+    profitRate: sales > 0 ? profit / sales * 100 : 0,
+    expenseRate: sales > 0 ? expense / sales * 100 : 0
+  };
+}
+
+// ===== 稼働効率分析 END =====
