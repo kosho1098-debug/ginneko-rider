@@ -237,6 +237,8 @@ db.expenses.slice().reverse().forEach(x=>item('expenses',x,
 
 db.maintenance.slice().reverse().forEach(x=>item('maintenance',x,
 `${esc(x.date)}・${esc(x.detail)}<div class="muted">${esc(vehicleName(x.vehicle))} / ${esc(x.odo)} km</div>`));
+renderEfficiency();
+
 }
 
 function downloadFile(content,name,type){
