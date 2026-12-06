@@ -780,3 +780,40 @@ function calculateEfficiency(id){
 }
 
 // ===== 稼働効率分析 END =====
+
+// ===== 稼働効率表示 START =====
+
+function renderEfficiency(){
+  const host = $('dashboard');
+  if(!host) return;
+
+  let panel = $('efficiencyPanel');
+
+  if(!panel){
+    panel = document.createElement('div');
+    panel.id = 'efficiencyPanel';
+    panel.className = 'card';
+    panel.style.marginTop = '16px';
+    host.appendChild(panel);
+  }
+
+  const v = calculateEfficiency();
+
+  const yen = n =>
+    Math.round(n).toLocaleString('ja-JP') + '円';
+
+  panel.innerHTML = `
+    <h3>📊 稼働効率分析</h3>
+    <p>全車両合計</p>
+    <p>時間あたり売上：${yen(v.salesPerHour)}</p>
+    <p>時間あたり利益：${yen(v.profitPerHour)}</p>
+    <p>1kmあたり売上：${yen(v.salesPerKm)}</p>
+    <p>1kmあたり利益：${yen(v.profitPerKm)}</p>
+    <p>利益率：${v.profitRate.toFixed(1)}%</p>
+    <p>経費率：${v.expenseRate.toFixed(1)}%</p>
+  `;
+}
+
+renderEfficiency();
+
+// ===== 稼働効率表示 END =====
